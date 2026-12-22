@@ -28,7 +28,7 @@ Não confundir este projeto com QUI-X/Quimix, SIAB, SILM, Raízes da Matéria ou
 | Métrica | Unidades reais em metros, cotas e régua adaptativa; zoom, estilo gráfico, tema, filtragem e projeção 3D não podem alterar as medidas salvas. |
 | Identidade | Direção escolhida: Instrumentação Digital, conceito 3 **Alerta e Precisão**. Manter o significado científico dos símbolos e cores; não usar cor como único indicador. |
 | Motor | Preservar editor Canvas 2D e as interações já existentes durante migração gradual. O 3D deve ser uma representação do mesmo domínio, não um conjunto independente de dados inconsistentes. |
-| Camadas | Ocultar fisicamente um objeto no desenho não o exclui do inventário ou das verificações. `locked` significa bloqueio de edição no aplicativo, não condição física de portas/objetos. |
+| Camadas | Ocultar um objeto no desenho não o exclui do inventário ou das verificações. `locked` significa bloqueio de edição no aplicativo, não condição física de portas/objetos. |
 | Segurança laboratorial | Separar representação, alerta geométrico, heurística didática e eventual verificação normativa aplicável. Nunca apresentar uma pontuação como laudo ou certificação. |
 | Desenvolvimento | Uma etapa por vez, decisões explicitadas, testes rastreáveis e nenhuma integração funcional à main sem homologação e aprovação. |
 
@@ -113,12 +113,12 @@ Na madrugada UTC de 06/12 (noite de 05/12 na Bahia), PRs #5 e #6 foram mesclados
 
 | PR | Estado em 22/12 | Conteúdo | Ação de retomada sugerida |
 |---|---|---|---|
-| [#1](../../pull/1) | Aberto, draft, mergeable/unstable; `2999b3c3` | Playwright H01–H10, execução local/Pages, C04/P01, artefatos | Aproveitar suíte relevante, explicar as falhas e repetir no candidato consolidado |
-| [#2](../../pull/2) | Aberto, draft, mergeable/clean; `a216818c` | Acessibilidade 320px com fonte 200%, CSS/cache | Comparar com correções já presentes no #3; não duplicar mudanças |
-| [#3](../../pull/3) | Aberto, draft, mergeable/clean; `267b1be7` | Inventário, geometria, camadas, restrições, PWA, acessibilidade; inclui #5 e #6 | Melhor candidato funcional para auditoria; validar e revisar diferenças antes de decidir a integração |
-| [#4](../../pull/4) | Aberto, draft, mergeable:false/dirty; `f35ce1e9` | Regras, stepper, EPI contextual, avisos de heurísticas | Comparar com #6 e #3, resolver somente delta necessário; não fazer merge cego |
-| [#5](../../pull/5) | Fechado por merge no #3; 06/12 UTC | Alças, captura de ponteiro, resize em eixos locais do item rotacionado, undo/redo | Preservar e verificar no candidato combinado |
-| [#6](../../pull/6) | Fechado por merge no #3; 06/12 UTC | Matriz de normas, aplicabilidade estadual, redação e regressões | Preservar documentos e distinguir aceite documental de homologação |
+| [#1](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/1) | Aberto, draft, mergeable/unstable; `2999b3c3` | Playwright H01–H10, execução local/Pages, C04/P01, artefatos | Aproveitar suíte relevante, explicar as falhas e repetir no candidato consolidado |
+| [#2](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/2) | Aberto, draft, mergeable/clean; `a216818c` | Acessibilidade 320px com fonte 200%, CSS/cache | Comparar com correções já presentes no #3; não duplicar mudanças |
+| [#3](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/3) | Aberto, draft, mergeable/clean; `267b1be7` | Inventário, geometria, camadas, restrições, PWA, acessibilidade; inclui #5 e #6 | Melhor candidato funcional para auditoria; validar e revisar diferenças antes de decidir a integração |
+| [#4](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/4) | Aberto, draft, mergeable:false/dirty; `f35ce1e9` | Regras, stepper, EPI contextual, avisos de heurísticas | Comparar com #6 e #3, resolver somente delta necessário; não fazer merge cego |
+| [#5](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/5) | Fechado por merge no #3; 06/12 UTC | Alças, captura de ponteiro, resize em eixos locais do item rotacionado, undo/redo | Preservar e verificar no candidato combinado |
+| [#6](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/pull/6) | Fechado por merge no #3; 06/12 UTC | Matriz de normas, aplicabilidade estadual, redação e regressões | Preservar documentos e distinguir aceite documental de homologação |
 
 Os links de código abaixo apontam para branches específicas ou ao histórico existente; não assumem que as mudanças foram publicadas.
 
@@ -137,18 +137,18 @@ Os links de código abaixo apontam para branches específicas ou ao histórico e
 
 | Verificação | Resultado registrado | Fonte |
 |---|---|---|
-| #1, H01–H10 | Falha na execução mais recente consultada | [39721412466](../../actions/runs/39721412466) |
-| #1, C04/P01 | Falha na auditoria individual | [39721412462](../../actions/runs/39721412462) |
-| #2, regressão estática | Aprovada; PR relata C04 aprovado nos três motores, P01 WebKit/Linux inconclusivo | [39720598928](../../actions/runs/39720598928) |
-| #3, contratos e regressões Node | 26/26 suítes na etapa de novembro | [42404094493](../../actions/runs/42404094493) |
-| #3, fluxos reais automatizados | 31 fluxos (11 Chromium/10 Firefox/10 WebKit); PWA offline específico no Chromium | [42405039516](../../actions/runs/42405039516) |
-| #3, H08 | 6/6 cenários em 390×844 e 1440×900 | [42445785268](../../actions/runs/42445785268) |
-| #3, H01–H07/H09–H10 | 24 verificações adicionais, cobertura parcial | [42508606171](../../actions/runs/42508606171) |
-| #3, responsividade | 30/30 configurações de viewport/perfil; corrigidos overflow interno e botão de restauração | [42534090356](../../actions/runs/42534090356) |
-| #4, revisão normativa | Workflow aprovado na branch | [42535302775](../../actions/runs/42535302775) |
-| QA integrado | Workflow aprovado no commit `f50f77a1` | [42535368778](../../actions/runs/42535368778) |
-| #6, bases normativas | Workflow aprovado; falha anterior documental corrigida | [42536552221](../../actions/runs/42536552221) |
-| #3, após merges | Qualidade e navegadores, ambos success no HEAD `267b1be7` | [47596521937](../../actions/runs/47596521937), [47596521903](../../actions/runs/47596521903) |
+| #1, H01–H10 | Falha na execução mais recente consultada | [39721412466](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/39721412466) |
+| #1, C04/P01 | Falha na auditoria individual | [39721412462](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/39721412462) |
+| #2, regressão estática | Aprovada; PR relata C04 aprovado nos três motores, P01 WebKit/Linux inconclusivo | [39720598928](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/39720598928) |
+| #3, contratos e regressões Node | 26/26 suítes na etapa de novembro | [42404094493](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42404094493) |
+| #3, fluxos reais automatizados | 31 fluxos (11 Chromium/10 Firefox/10 WebKit); PWA offline específico no Chromium | [42405039516](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42405039516) |
+| #3, H08 | 6/6 cenários em 390×844 e 1440×900 | [42445785268](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42445785268) |
+| #3, H01–H07/H09–H10 | 24 verificações adicionais, cobertura parcial | [42508606171](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42508606171) |
+| #3, responsividade | 30/30 configurações de viewport/perfil; corrigidos overflow interno e botão de restauração | [42534090356](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42534090356) |
+| #4, revisão normativa | Workflow aprovado na branch | [42535302775](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42535302775) |
+| QA integrado | Workflow aprovado no commit `f50f77a1` | [42535368778](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42535368778) |
+| #6, bases normativas | Workflow aprovado; falha anterior documental corrigida | [42536552221](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/42536552221) |
+| #3, após merges | Qualidade e navegadores, ambos success no HEAD `267b1be7` | [47596521937](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/47596521937), [47596521903](https://github.com/quimicaifbacampusvca/mapaderiscoslaboratorio/actions/runs/47596521903) |
 
 Os totais referem-se a suítes e recortes diferentes e não devem ser somados como percentual de homologação. Playwright em viewport móvel não é equivalente a telefone real. Os resultados são históricos; esta consolidação **não reexecutou testes**. Artefatos antigos podem ter expirado.
 

@@ -447,6 +447,7 @@ function groupObjects() {
     showToast("Selecione pelo menos 2 objetos para agrupar", "info");
     return;
   }
+  if (state.selectedObjects.some(o => o.locked)) return showToast("Desbloqueie os elementos antes de agrupá-los", "info");
   pushHistory();
   const groupId = crypto.randomUUID();
   state.selectedObjects.forEach(obj => {
@@ -462,6 +463,9 @@ function groupObjects() {
 function ungroupObjects() {
   if (!canEdit()) return showToast("Ação disponível apenas para o professor", "info");
   if (!state.selectedObjects.length) return;
+  const lockedGroups = new Set(state.objects.filter(o=>o.locked && o.groupId).map(o=>o.groupId));
+  if (state.selectedObjects.some(o=>o.locked || (o.groupId && lockedGroups.has(o.groupId))))
+    return showToast("Desbloqueie os elementos do grupo antes de desagrupar", "info");
   pushHistory();
   const groupIdsToRemove = new Set(
     state.selectedObjects.map(o => o.groupId).filter(Boolean)
@@ -561,10 +565,9 @@ function getObjectHandles(o) {
 /**
  * Identifica se o ponto informado está sobre alguma alça de manipulação do objeto.
  */
-function hitTestHandle(sx, sy, o) {
+function hitTestHandle(sx, sy, o, radius = 11) {
   if (!o || o.locked || o.hidden) return null;
   const handles = getObjectHandles(o);
-  const radius = 10;
   for (let k in handles) {
     const h = handles[k];
     if (Math.hypot(sx - h.x, sy - h.y) <= radius) return k;
@@ -1062,7 +1065,7 @@ function drawSelection(o, showHandles = true) {
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = "#d4a45b";
         ctx.lineWidth = 2;
-        ctx.rect(hPos.x - 4, hPos.y - 4, 8, 8);
+        ctx.rect(hPos.x - 5, hPos.y - 5, 10, 10);
         ctx.fill(); ctx.stroke();
       }
     });
@@ -1140,7 +1143,7 @@ canvas.addEventListener("pointerdown", e => {
 
   if (state.selectedObjects.length === 1 && !state.selectedObjects[0].locked) {
     const singleObj = state.selectedObjects[0];
-    const handle = hitTestHandle(p.x, p.y, singleObj);
+    const handle = hitTestHandle(p.x, p.y, singleObj, e.pointerType === "touch" ? 18 : 11);
     if (handle) {
       state.pendingHistory = true;
       const worldP = screenToWorld(p.x, p.y);
@@ -1152,8 +1155,10 @@ canvas.addEventListener("pointerdown", e => {
         startP: worldP,
         origW: singleObj.w, origH: singleObj.h,
         origX: singleObj.x, origY: singleObj.y,
-        origRot: singleObj.rot || 0
+        origRot: singleObj.rot || 0,
+        pointerId: e.pointerId
       };
+      canvas.setPointerCapture?.(e.pointerId);
       return;
     }
   }
@@ -1194,8 +1199,10 @@ canvas.addEventListener("pointerdown", e => {
           startWorldX: o.x,
           startWorldY: o.y
         })),
-        startWorldP: q
+        startWorldP: q,
+        pointerId: e.pointerId
       };
+      canvas.setPointerCapture?.(e.pointerId);
     }
   } else {
     if (!isCtrl) {
@@ -1236,6 +1243,7 @@ canvas.addEventListener("pointermove", e => {
   }
 
   if (state.drag) {
+    if (state.drag.pointerId !== undefined && state.drag.pointerId !== e.pointerId) return;
     if (state.pendingHistory) {
       const dxScreen = p.x - state.drag.startScreenP.x;
       const dyScreen = p.y - state.drag.startScreenP.y;
@@ -1268,22 +1276,27 @@ canvas.addEventListener("pointermove", e => {
       o.rot = state.snap ? Math.round(deg / 15) * 15 : deg;
     } else if (state.drag.type === "resize") {
       const o = state.drag.o;
-      const h = state.drag.handle;
-      const dw = q.x - state.drag.startP.x;
-      const dh = q.y - state.drag.startP.y;
-
-      if (h.includes("e")) o.w = Math.max(0.1, snapVal(state.drag.origW + dw));
-      if (h.includes("s")) o.h = Math.max(0.1, snapVal(state.drag.origH + dh));
-      if (h.includes("w")) {
-        const nw = Math.max(0.1, snapVal(state.drag.origW - dw));
-        o.x = state.drag.origX + (state.drag.origW - nw);
-        o.w = nw;
-      }
-      if (h.includes("n")) {
-        const nh = Math.max(0.1, snapVal(state.drag.origH - dh));
-        o.y = state.drag.origY + (state.drag.origH - nh);
-        o.h = nh;
-      }
+      const handle = state.drag.handle;
+      // Transformar o deslocamento em eixos LOCAIS: necessário para objetos girados.
+      // O centro acompanha metade da variação em cada eixo para ancorar a borda oposta.
+      const rotation = (state.drag.origRot || 0) * Math.PI / 180;
+      const cos = Math.cos(rotation), sin = Math.sin(rotation);
+      const worldDx = q.x - state.drag.startP.x;
+      const worldDy = q.y - state.drag.startP.y;
+      const localDx = worldDx * cos + worldDy * sin;
+      const localDy = -worldDx * sin + worldDy * cos;
+      const sx = handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0;
+      const sy = handle.includes("s") ? 1 : handle.includes("n") ? -1 : 0;
+      const newW = sx ? Math.max(0.1, snapVal(state.drag.origW + sx * localDx)) : state.drag.origW;
+      const newH = sy ? Math.max(0.1, snapVal(state.drag.origH + sy * localDy)) : state.drag.origH;
+      const centerDx = sx * (newW - state.drag.origW) / 2;
+      const centerDy = sy * (newH - state.drag.origH) / 2;
+      const cx = state.drag.origX + state.drag.origW / 2;
+      const cy = state.drag.origY + state.drag.origH / 2;
+      o.w = newW;
+      o.h = newH;
+      o.x = cx + centerDx * cos - centerDy * sin - newW / 2;
+      o.y = cy + centerDx * sin + centerDy * cos - newH / 2;
       updateGuides(o);
     }
 
@@ -1293,6 +1306,8 @@ canvas.addEventListener("pointermove", e => {
 });
 
 canvas.addEventListener("pointerup", e => {
+  if (state.drag && state.drag.pointerId !== undefined && state.drag.pointerId !== e.pointerId) return;
+  if (canvas.hasPointerCapture?.(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
   if(state.viewMode==="overview"&&state.overviewDrag){if(state.overviewDrag.moved){updateUI();scheduleAutoSave();}state.overviewDrag=null;}
   state.pan = false;
   state.guides = [];
@@ -1343,6 +1358,18 @@ canvas.addEventListener("pointerup", e => {
   } else {
     state.pendingHistory = false;
   }
+  requestDraw();
+});
+
+canvas.addEventListener("pointercancel", e => {
+  if (state.drag && state.drag.pointerId !== undefined && state.drag.pointerId !== e.pointerId) return;
+  state.drag = null;
+  state.pendingHistory = false;
+  state.pan = false;
+  state.marquee = null;
+  state.guides = [];
+  updateUI();
+  scheduleAutoSave();
   requestDraw();
 });
 
@@ -1704,8 +1731,8 @@ function updateStepper() {
   if (hint) {
     hint.textContent = !hasStructural ? "Comece definindo o ambiente e adicionando estrutura."
       : !hasRisk ? "Adicione pelo menos um risco ao mapa."
-      : !allChecksOk ? "Revise os critérios de conformidade para concluir."
-      : "Mapa revisado: todos os 10 critérios estão conformes.";
+      : !allChecksOk ? "Revise os indicadores didáticos de preenchimento para concluir."
+      : "Mapa preenchido: 10 verificações didáticas registradas (não é laudo técnico).";
   }
 }
 
@@ -1770,6 +1797,8 @@ function updateUI() {
     const epiInput = $("epi");
     const isRisk = RISK_TYPES.includes(o.type);
     buildDoorConnectionField(o);
+    const doorConnection = $("doorConnection");
+    if (doorConnection) doorConnection.disabled = o.locked;
     if (epiField && epiInput) {
       epiField.classList.toggle("hidden", !isRisk);
       epiInput.value = isRisk ? (o.epi || "") : "";
@@ -2062,7 +2091,8 @@ function updateRiskSummary() {
   if (!riskListContainer) return;
   riskListContainer.innerHTML = "";
 
-  const activeObjects = state.objects.filter(o => !o.hidden);
+  // Inventário físico: esconder no Canvas não remove os riscos do resumo.
+  const activeObjects = state.objects;
   const counts = {};
   RISK_TYPES.forEach(type => counts[type] = 0);
 
@@ -2089,40 +2119,41 @@ function updateRiskSummary() {
   });
 
   if (!hasRisks) {
-    riskListContainer.innerHTML = `<div style="font-size: 10px; color: var(--muted); text-align: center; padding: 4px 0;">Nenhum risco visível.</div>`;
+    riskListContainer.innerHTML = `<div style="font-size: 10px; color: var(--muted); text-align: center; padding: 4px 0;">Nenhum risco cadastrado.</div>`;
   }
 }
 
 /**
- * Calcula os dez critérios de conformidade para uma área específica.
+ * Calcula dez indicadores didáticos de preenchimento para uma área específica.
  */
 function calculateCompliance(area){
   if(!area)return {okCount:0,total:10,checks:{}};
   const prev=state.areaAtiva;
   state.areaAtiva=area.id;
   try{
-    const activeObjects=area.objetos.filter(o=>!o.hidden);
+    // Critérios didáticos consideram inventário físico, independentemente do filtro visual.
+    const activeObjects=area.objetos;
     const hasDim=area.dimensoes.w>=3&&area.dimensoes.h>=3;
     const doorsAndExits=activeObjects.filter(o=>EXITS.includes(o.type));
     let isExitValid=doorsAndExits.length>0;
-    for(const e of doorsAndExits){if(!isObjectValid(e,activeObjects)){isExitValid=false;break;}}
+    for(const e of doorsAndExits){if(!isObjectValid(e,activeObjects).valid){isExitValid=false;break;}}
     const checks={
       "check-dim":hasDim,
       "check-exit":isExitValid,
       "check-safety":activeObjects.some(o=>o.type==="shower"||o.type==="eyewash"),
-      "check-fire":activeObjects.some(o=>o.type==="extinguisher"||o.type==="fire"),
-      "check-electrical":activeObjects.some(o=>o.type==="electrical"||o.type==="equipment"),
+      "check-fire":activeObjects.some(o=>o.type==="extinguisher"),
+      "check-electrical":activeObjects.some(o=>o.type==="electrical"),
       "check-chemical-bio":activeObjects.some(o=>o.type==="chemical"||o.type==="biological"),
       "check-ventilation":activeObjects.some(o=>o.type==="hood"||o.type==="window"),
       "check-ergonomic":activeObjects.some(o=>["bench","benchL","sink"].includes(o.type)),
-      "check-signaling":activeObjects.some(o=>["cabinet","shelf","zone"].includes(o.type))&&activeObjects.some(o=>RISK_TYPES.includes(o.type)),
+      "check-signaling":activeObjects.some(o=>o.type==="zone")&&activeObjects.some(o=>RISK_TYPES.includes(o.type)),
       "check-epi":activeObjects.some(o=>RISK_TYPES.includes(o.type)&&typeof o.epi==="string"&&o.epi.trim().length>0)
     };
     return {okCount:Object.values(checks).filter(Boolean).length,total:10,checks};
   }finally{state.areaAtiva=prev;}
 }
 /**
- * Atualiza visualmente os dez checks normativos e o badge de pontuação.
+ * Atualiza visualmente dez indicadores didáticos, sem certificação normativa.
  */
 function updateComplianceCheck(){
   const result=calculateCompliance(activeArea());
@@ -2132,14 +2163,14 @@ function updateComplianceCheck(){
 }
 
 /**
- * Abre o relatório consolidado de conformidade do projeto.
+ * Abre o relatório consolidado de revisão didática do projeto.
  */
 function openComplianceReport(){
   const modal=$("complianceReportModal"); if(!modal)return;
   const rows=state.areas.map(area=>({area,score:calculateCompliance(area)}));
   const compliant=rows.filter(r=>r.score.okCount===10).length;
   const pending=rows.length-compliant;
-  $("reportSummary").innerHTML=`<div class="report-stat"><b>${rows.length}</b><span>Áreas</span></div><div class="report-stat"><b>${compliant}</b><span>Conformes (10/10)</span></div><div class="report-stat"><b>${pending}</b><span>Com pendências</span></div>`;
+  $("reportSummary").innerHTML=`<div class="report-stat"><b>${rows.length}</b><span>Áreas</span></div><div class="report-stat"><b>${compliant}</b><span>Itens completos (10/10)</span></div><div class="report-stat"><b>${pending}</b><span>Em preenchimento</span></div>`;
   $("reportList").innerHTML=rows.map(({area,score})=>`<div class="report-row"><div><strong>${escapeHtml(area.nome)}</strong><small>${escapeHtml(area.tipo||"apoio")} · ${area.conexoes.length} conexão(ões)</small></div><span class="report-score ${score.okCount===10?"ok":"pending"}">${score.okCount}/10</span></div>`).join("");
   showAppModal(modal, $("btnCloseComplianceReport"));
 }
@@ -2278,6 +2309,7 @@ ctxHideBtn?.addEventListener("click", () => {
 on("ctxDuplicate", "click", () => {
   if (!canEdit()) return showToast("Ação disponível apenas para o professor", "info");
   if (!state.selectedObjects.length) return;
+  if (state.selectedObjects.some(o=>o.locked)) return showToast("Desbloqueie os elementos antes de duplicar", "info");
   pushHistory();
   const clones = state.selectedObjects.map(o => {
     const clone = { ...o, id: crypto.randomUUID(), x: o.x + 0.2, y: o.y + 0.2 };
@@ -2304,6 +2336,7 @@ on("ctxRotate", "click", () => {
 on("ctxDelete", "click", () => {
   if (!canEdit()) return showToast("Ação disponível apenas para o professor", "info");
   if (!state.selectedObjects.length) return;
+  if (state.selectedObjects.some(o=>o.locked)) return showToast("Desbloqueie os elementos antes de excluir", "info");
   pushHistory();
   state.objects = state.objects.filter(o => !state.selectedObjects.includes(o));
   state.selectedObjects = [];
@@ -2333,7 +2366,7 @@ on("applyProps", "click", () => {
     }
   });
 
-  if (state.selectedObjects.length === 1 && state.selectedObjects[0].type === "door") {
+  if (state.selectedObjects.length === 1 && state.selectedObjects[0].type === "door" && !state.selectedObjects[0].locked) {
     state.selectedObjects[0].connectionAreaId = $("doorConnection")?.value || null;
     syncAreaConnections();
   }
@@ -2361,15 +2394,26 @@ on("applyRoom", "click", () => {
   }
 });
 
+// Uma interação no slider é uma única edição reversível, com autosave independente.
+let rotationEditActive = false;
 on("rot", "input", e => {
+  if (!state.selectedObjects.length || state.selectedObjects.some(o=>o.locked)) return;
   const val = e.target.value;
+  if (!rotationEditActive) { pushHistory(); rotationEditActive = true; }
   const rotVal = $("rotVal");
   if (rotVal) rotVal.textContent = val + "°";
-  if (state.selectedObjects.length) {
-    state.selectedObjects.forEach(o => { if (!o.locked) o.rot = num(val); });
-    requestDraw();
-  }
+  state.selectedObjects.forEach(o => { o.rot = num(val); });
+  scheduleAutoSave();
+  requestDraw();
 });
+on("rot", "change", () => {
+  if (!rotationEditActive) return;
+  rotationEditActive = false;
+  scheduleAutoSave();
+  updateUI();
+  requestDraw();
+});
+on("rot", "blur", () => { rotationEditActive = false; });
 
 // TELA INICIAL (HUB)
 let homeLastFocus = null;
